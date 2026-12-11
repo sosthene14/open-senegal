@@ -23,6 +23,22 @@ uvicorn app.main:app --reload --env-file .env
 
 Documentation interactive : `http://127.0.0.1:8000/docs`
 
+## Docker
+
+Depuis la racine du dépôt, crée le fichier de configuration local s'il n'existe
+pas encore, puis construis et démarre l'API :
+
+```powershell
+if (-not (Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
+docker build -t open-senegal-api ./backend
+docker run --rm --name open-senegal-api -p 8000:8000 --env-file backend/.env `
+  --mount type=volume,source=open-senegal-data,target=/app/data open-senegal-api
+```
+
+Le volume `open-senegal-data` conserve les favoris SQLite après l'arrêt ou la
+recréation du conteneur. L'image exclut les fichiers `.env` et tourne avec un
+utilisateur non privilégié. Vérifie le service sur `http://localhost:8000/health`.
+
 ## Routes
 
 - `GET /health` : état du service.
