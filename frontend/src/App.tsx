@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Leaf } from 'lucide-react'
 import { AppHeader } from './components/AppHeader'
 import { HistoryChart } from './components/HistoryChart'
@@ -25,6 +25,29 @@ function App() {
     .toISOString()
     .slice(0, 10)
   const { weather, error, loading } = useWeather(location, refresh)
+
+  useEffect(() => {
+    if (!soilViewFullscreen) return
+
+    const bodyOverflow = document.body.style.overflow
+    const rootStyle = document.documentElement.style
+    const documentOverflow = rootStyle.overflow
+    const scrollbarGutter = rootStyle.scrollbarGutter
+    const exitOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSoilViewFullscreen(false)
+    }
+
+    document.body.style.overflow = 'hidden'
+    rootStyle.overflow = 'hidden'
+    rootStyle.scrollbarGutter = 'auto'
+    window.addEventListener('keydown', exitOnEscape)
+    return () => {
+      document.body.style.overflow = bodyOverflow
+      rootStyle.overflow = documentOverflow
+      rootStyle.scrollbarGutter = scrollbarGutter
+      window.removeEventListener('keydown', exitOnEscape)
+    }
+  }, [soilViewFullscreen])
 
   const chartPoints = useMemo(
     () => (weather ? buildChartPoints(weather) : []),
@@ -76,13 +99,17 @@ function App() {
       className="min-h-screen min-w-[320px] bg-fixed bg-cover bg-center bg-no-repeat p-[10px] font-sans text-green-950 max-[900px]:p-[14px] max-[700px]:p-[9px] min-[901px]:px-4"
       style={{ backgroundImage: `url("${backgroundImage}")` }}
     >
-      <div className="mx-auto flex min-h-[calc(100dvh-20px)] w-full max-w-[1160px] flex-col rounded-md border border-white/90 bg-white/80 px-[18px] pb-3 backdrop-blur-xl max-[900px]:min-h-[calc(100vh-28px)] max-[900px]:px-[13px] max-[900px]:pb-[10px] max-[700px]:min-h-[calc(100vh-18px)] max-[700px]:rounded-[18px] max-[700px]:px-[10px] max-[700px]:pb-2 min-[901px]:px-4 min-[901px]:pb-2">
+      <div
+        className={`mx-auto flex min-h-[calc(100dvh-20px)] w-full max-w-[1160px] flex-col rounded-md border border-white/90 bg-white/80 px-[18px] pb-3 max-[900px]:min-h-[calc(100vh-28px)] max-[900px]:px-[13px] max-[900px]:pb-[10px] max-[700px]:min-h-[calc(100vh-18px)] max-[700px]:rounded-[18px] max-[700px]:px-[10px] max-[700px]:pb-2 min-[901px]:px-4 min-[901px]:pb-2 ${
+          soilViewFullscreen ? '' : 'backdrop-blur-xl'
+        }`}
+      >
         <AppHeader location={location} onSelect={selectLocation} />
 
         <section
           className={`grid grid-cols-1 gap-3 min-[901px]:flex-none min-[901px]:grid-cols-[minmax(0,1.55fr)_minmax(360px,.95fr)] ${
             soilViewFullscreen
-              ? 'h-dvh w-screen overflow-y-auto bg-white p-3 min-[901px]:grid-rows-1 min-[901px]:overflow-hidden'
+              ? 'fixed inset-0 z-[1000] h-dvh w-full grid-cols-1 gap-2 overflow-y-auto overscroll-contain bg-white p-2 pb-4 min-[901px]:grid-cols-[minmax(0,1.55fr)_minmax(360px,.95fr)] min-[901px]:grid-rows-1 min-[901px]:gap-3 min-[901px]:overflow-hidden min-[901px]:p-3'
               : ''
           }`}
           aria-label="État du sol"
@@ -90,6 +117,7 @@ function App() {
           <MapPanel
             location={location}
             onSelect={selectLocation}
+            isFullscreen={soilViewFullscreen}
             onFullscreenChange={setSoilViewFullscreen}
           />
           <SoilStatusCard

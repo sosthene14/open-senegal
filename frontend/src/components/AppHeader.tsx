@@ -66,7 +66,10 @@ function LocationSearch({ onSelect }: { onSelect: (location: Location) => void }
   }, [query])
 
   return (
-    <div ref={ref} className="relative col-span-2 min-[701px]:col-span-1">
+    <div
+      ref={ref}
+      className="relative col-span-2 col-start-1 row-start-2 min-[701px]:col-span-1 min-[701px]:col-start-2 min-[701px]:row-start-1"
+    >
       <div className="flex h-10 items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 transition focus-within:border-stone-400 focus-within:ring-2 focus-within:ring-stone-100">
         <Search size={16} className="shrink-0 text-stone-400" aria-hidden="true" />
         <input
@@ -179,7 +182,10 @@ function FavoritesMenu({
   }
 
   return (
-    <div ref={ref} className="relative justify-self-end">
+    <div
+      ref={ref}
+      className="relative col-start-2 row-start-1 justify-self-end min-[701px]:col-start-3"
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -287,7 +293,7 @@ export function AppHeader({
   onSelect: (location: Location) => void
 }) {
   return (
-    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 min-[701px]:grid-cols-[minmax(180px,1fr)_minmax(240px,1.35fr)_minmax(150px,1fr)] min-[701px]:gap-5">
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 py-2 min-[701px]:grid-cols-[minmax(180px,1fr)_minmax(240px,1.35fr)_minmax(150px,1fr)] min-[701px]:gap-5 min-[701px]:py-3">
       <button
         type="button"
         onClick={() => onSelect({ name: 'Thiès', latitude: 14.7886, longitude: -16.926 })}
@@ -302,8 +308,8 @@ export function AppHeader({
       </button>
       <LocationSearch onSelect={onSelect} />
       <FavoritesMenu location={location} onSelect={onSelect} />
-      <p className="col-span-2 -mt-1 text-xs leading-relaxed text-stone-500 min-[701px]:col-span-3">
-        Explorez l’humidité des sols, la météo et leur évolution au Sénégal.
+      <p className="col-span-2 col-start-1 row-start-3 -mt-1 text-[11px] leading-4 text-stone-500 min-[701px]:col-span-3 min-[701px]:row-start-2 min-[701px]:text-xs">
+        Suivez l’humidité des sols et la météo au Sénégal.
       </p>
     </header>
   )

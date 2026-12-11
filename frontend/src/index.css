@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
-html {
-  scrollbar-gutter: stable;
+@media (min-width: 701px) {
+  html {
+    scrollbar-gutter: stable;
+  }
 }

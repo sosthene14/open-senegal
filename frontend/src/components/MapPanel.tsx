@@ -86,15 +86,15 @@ function MapEvents({ onSelect }: { onSelect: (point: Location) => void }) {
 
 function MapFocus({
   point,
-  mapClickPoint,
+  mapClickPointRef,
 }: {
   point: Location
-  mapClickPoint: { current: Location | null }
+  mapClickPointRef: { current: Location | null }
 }) {
   const map = useMap()
   useEffect(() => {
-    const clickedPoint = mapClickPoint.current
-    mapClickPoint.current = null
+    const clickedPoint = mapClickPointRef.current
+    mapClickPointRef.current = null
     if (
       clickedPoint?.latitude === point.latitude &&
       clickedPoint.longitude === point.longitude
@@ -105,19 +105,24 @@ function MapFocus({
     map.flyTo([point.latitude, point.longitude], Math.max(map.getZoom(), 7), {
       duration: 0.65,
     })
-  }, [map, mapClickPoint, point.latitude, point.longitude])
+  }, [map, mapClickPointRef, point.latitude, point.longitude])
   return null
 }
 
-function ResizeMapOnFullscreen() {
+function ResizeMap() {
   const map = useMap()
 
   useEffect(() => {
     const resize = () => {
       window.requestAnimationFrame(() => map.invalidateSize())
     }
-    document.addEventListener('fullscreenchange', resize)
-    return () => document.removeEventListener('fullscreenchange', resize)
+    const observer = new ResizeObserver(resize)
+    observer.observe(map.getContainer())
+    window.addEventListener('resize', resize)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', resize)
+    }
   }, [map])
 
   return null
@@ -126,20 +131,19 @@ function ResizeMapOnFullscreen() {
 export function MapPanel({
   location,
   onSelect,
+  isFullscreen,
   onFullscreenChange,
 }: {
   location: Location
   onSelect: (point: Location) => void
+  isFullscreen: boolean
   onFullscreenChange: (fullscreen: boolean) => void
 }) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const mapClickPoint = useRef<Location | null>(null)
+  const mapClickPointRef = useRef<Location | null>(null)
   const [selectedSoil, setSelectedSoil] =
     useState<keyof typeof SOIL_LAYERS>('ph')
   const [legendOpen, setLegendOpen] = useState(false)
   const [legendError, setLegendError] = useState(false)
-  const [isFullscreen, setIsFullscreen] = useState(false)
-  const [fullscreenError, setFullscreenError] = useState('')
   const soilLayer = SOIL_LAYERS[selectedSoil]
   const legendUrl =
     `https://maps.isric.org/mapserv?map=/map/${soilLayer.map}.map` +
@@ -151,166 +155,134 @@ export function MapPanel({
       city.longitude === location.longitude,
   )
   const selectMapPoint = (point: Location) => {
-    mapClickPoint.current = point
+    mapClickPointRef.current = point
     onSelect(point)
   }
 
-  useEffect(() => {
-    const updateFullscreen = () => {
-      const target = panelRef.current?.parentElement
-      const fullscreen = document.fullscreenElement === target
-      setIsFullscreen(fullscreen)
-      onFullscreenChange(fullscreen)
-      setFullscreenError('')
-    }
-    document.addEventListener('fullscreenchange', updateFullscreen)
-    return () => document.removeEventListener('fullscreenchange', updateFullscreen)
-  }, [onFullscreenChange])
-
-  const toggleFullscreen = async () => {
-    const target = panelRef.current?.parentElement
-    if (!target) {
-      setFullscreenError('Impossible d’ouvrir la carte en plein écran.')
-      return
-    }
-
-    setFullscreenError('')
-    try {
-      if (document.fullscreenElement === target) {
-        await document.exitFullscreen()
-      } else {
-        await target.requestFullscreen()
-      }
-    } catch {
-      setFullscreenError('Impossible d’ouvrir la carte en plein écran.')
-    }
-  }
+  const toggleFullscreen = () => onFullscreenChange(!isFullscreen)
 
   return (
     <div
-      ref={panelRef}
-      className="relative isolate h-[min(70dvh,640px)] min-h-[400px] overflow-hidden rounded-xl border border-stone-200 bg-stone-100 max-[700px]:h-[clamp(220px,34dvh,300px)] max-[700px]:min-h-[220px] min-[901px]:h-full min-[901px]:min-h-0"
+      className="relative isolate flex h-[min(70dvh,640px)] min-h-[400px] flex-col overflow-hidden rounded-xl border border-stone-200 bg-stone-100 max-[700px]:h-[clamp(360px,48dvh,420px)] max-[700px]:min-h-0 min-[901px]:h-full min-[901px]:min-h-0"
     >
-      <MapContainer
-        center={[location.latitude, location.longitude]}
-        zoom={7}
-        scrollWheelZoom
-        zoomControl={false}
-        attributionControl={false}
-        className="!absolute !inset-0 !h-full !w-full !bg-stone-100"
-      >
-        {/* Fond CARTO Voyager */}
-        <TileLayer
-          attribution='&copy; OpenStreetMap contributors &copy; CARTO'
-          url={`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${import.meta.env.VITE_CARTO_URL}`}
-        />
-        <WMSTileLayer
-          key={selectedSoil}
-          url={`https://maps.isric.org/mapserv?map=/map/${SOIL_LAYERS[selectedSoil].map}.map`}
-          layers={SOIL_LAYERS[selectedSoil].layer}
-          format="image/png"
-          transparent
-          opacity={0.65}
-          attribution="SoilGrids © ISRIC (CC-BY 4.0)"
-        />
-        <MapEvents onSelect={selectMapPoint} />
-        <MapFocus point={location} mapClickPoint={mapClickPoint} />
-        <ResizeMapOnFullscreen />
+      <div className="absolute inset-0 overflow-hidden max-[700px]:bottom-[82px] max-[700px]:!h-auto">
+        <MapContainer
+          center={[location.latitude, location.longitude]}
+          zoom={7}
+          scrollWheelZoom
+          zoomControl={false}
+          attributionControl={false}
+          className="!absolute !inset-0 !h-full !w-full !bg-stone-100"
+        >
+          {/* Fond CARTO Voyager */}
+          <TileLayer
+            attribution='&copy; OpenStreetMap contributors &copy; CARTO'
+            url={`https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=${import.meta.env.VITE_CARTO_URL}`}
+          />
+          <WMSTileLayer
+            key={selectedSoil}
+            url={`https://maps.isric.org/mapserv?map=/map/${SOIL_LAYERS[selectedSoil].map}.map`}
+            layers={SOIL_LAYERS[selectedSoil].layer}
+            format="image/png"
+            transparent
+            opacity={0.65}
+            attribution="SoilGrids © ISRIC (CC-BY 4.0)"
+          />
+          <MapEvents onSelect={selectMapPoint} />
+          <MapFocus point={location} mapClickPointRef={mapClickPointRef} />
+          <ResizeMap />
 
-        {cities.map((city) => {
-          const active = selectedCity?.name === city.name
-          return (
+          {cities.map((city) => {
+            const active = selectedCity?.name === city.name
+            return (
+              <CircleMarker
+                key={city.name}
+                center={[city.latitude, city.longitude]}
+                radius={active ? 7 : 5}
+                pathOptions={{
+                  color: MARKER.ring,
+                  weight: 2,
+                  fillColor: active ? MARKER.selected : MARKER.city,
+                  fillOpacity: 1,
+                }}
+                eventHandlers={{
+                  click: (event) => {
+                    event.originalEvent.stopPropagation()
+                    onSelect(city)
+                  },
+                }}
+              >
+                <Tooltip direction="top" offset={[0, -6]} className={tooltipClass}>
+                  {city.name}
+                </Tooltip>
+              </CircleMarker>
+            )
+          })}
+
+          {!selectedCity && (
             <CircleMarker
-              key={city.name}
-              center={[city.latitude, city.longitude]}
-              radius={active ? 7 : 5}
+              center={[location.latitude, location.longitude]}
+              radius={7}
               pathOptions={{
                 color: MARKER.ring,
                 weight: 2,
-                fillColor: active ? MARKER.selected : MARKER.city,
+                fillColor: MARKER.custom,
                 fillOpacity: 1,
-              }}
-              eventHandlers={{
-                click: (event) => {
-                  event.originalEvent.stopPropagation()
-                  onSelect(city)
-                },
               }}
             >
               <Tooltip direction="top" offset={[0, -6]} className={tooltipClass}>
-                {city.name}
+                {location.name}
               </Tooltip>
             </CircleMarker>
-          )
-        })}
+          )}
+        </MapContainer>
 
-        {!selectedCity && (
-          <CircleMarker
-            center={[location.latitude, location.longitude]}
-            radius={7}
-            pathOptions={{
-              color: MARKER.ring,
-              weight: 2,
-              fillColor: MARKER.custom,
-              fillOpacity: 1,
-            }}
-          >
-            <Tooltip direction="top" offset={[0, -6]} className={tooltipClass}>
-              {location.name}
-            </Tooltip>
-          </CircleMarker>
-        )}
-      </MapContainer>
-
-      {/* Point sélectionné */}
-      <div className="absolute left-3 top-3 z-[500] flex max-w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-lg border border-stone-200 bg-white/95 px-3 py-2 shadow-sm">
-        <MapPin size={16} className="shrink-0 text-emerald-600/80" />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-stone-900">{location.name}</p>
-          <p className="text-[11px] tabular-nums text-stone-500">
-            {location.latitude.toFixed(2)}°, {location.longitude.toFixed(2)}°
-          </p>
+        {/* Point sélectionné */}
+        <div className="absolute left-3 top-3 z-[500] flex max-w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-lg border border-stone-200 bg-white/95 px-3 py-2 shadow-sm">
+          <MapPin size={16} className="shrink-0 text-emerald-600/80" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-stone-900">{location.name}</p>
+            <p className="text-[11px] tabular-nums text-stone-500">
+              {location.latitude.toFixed(2)}°, {location.longitude.toFixed(2)}°
+            </p>
+          </div>
         </div>
-      </div>
 
-      {/* Aide */}
-      <div className="absolute right-3 top-3 z-[500] flex flex-col items-end gap-2">
-        <div className="flex items-center gap-2">
-          <p className="hidden items-center gap-1.5 rounded-md bg-white/90 px-2 py-1 text-[11px] text-stone-600 sm:flex">
-            <MousePointerClick size={13} className="text-stone-400" />
-            Cliquez pour choisir un point
-          </p>
-          <button
-            type="button"
-            aria-label={
-              isFullscreen
-                ? 'Quitter la vue plein écran'
-                : 'Afficher la carte et les mesures en plein écran'
-            }
-            aria-pressed={isFullscreen}
-            title={
-              isFullscreen
-                ? 'Quitter le plein écran'
-                : 'Afficher la carte et les mesures en plein écran'
-            }
-            onClick={toggleFullscreen}
-            className="grid size-9 place-items-center rounded-lg border border-stone-200 bg-white/95 text-stone-700 hover:bg-white"
-          >
-            {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
-          </button>
+        {/* Aide */}
+        <div className="absolute right-3 top-3 z-[500] flex flex-col items-end gap-2">
+          <div className="flex items-center gap-2">
+            <p className="hidden items-center gap-1.5 rounded-md bg-white/90 px-2 py-1 text-[11px] text-stone-600 sm:flex">
+              <MousePointerClick size={13} className="text-stone-400" />
+              Cliquez pour choisir un point
+            </p>
+            <button
+              type="button"
+              aria-label={
+                isFullscreen
+                  ? 'Quitter la vue plein écran'
+                  : 'Afficher la carte et les mesures en plein écran'
+              }
+              aria-pressed={isFullscreen}
+              title={
+                isFullscreen
+                  ? 'Quitter le plein écran'
+                  : 'Afficher la carte et les mesures en plein écran'
+              }
+              onClick={toggleFullscreen}
+              className="grid size-9 place-items-center rounded-lg border border-stone-200 bg-white/95 text-stone-700 hover:bg-white"
+            >
+              {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            </button>
+          </div>
         </div>
-        {fullscreenError && (
-          <p
-            role="alert"
-            className="max-w-56 rounded-md border border-stone-200 bg-white/95 px-2 py-1 text-xs text-stone-700"
-          >
-            {fullscreenError}
-          </p>
-        )}
+
+        <span className="absolute bottom-0 right-0 z-[400] max-w-[calc(100%-1rem)] rounded-tl bg-white/75 px-1.5 py-0.5 text-right text-[9px] text-stone-500">
+          © OpenStreetMap contributors · © CARTO · SoilGrids © ISRIC (CC-BY 4.0)
+        </span>
       </div>
 
       {/* Sélecteurs de villes et de couche de sol */}
-      <div className="absolute inset-x-3 bottom-3 z-[500] flex flex-wrap items-end justify-between gap-2">
+      <div className="absolute inset-x-3 bottom-3 z-[500] flex flex-wrap items-end justify-between gap-2 max-[700px]:relative max-[700px]:inset-auto max-[700px]:mt-auto max-[700px]:h-[82px] max-[700px]:shrink-0 max-[700px]:flex-col max-[700px]:items-stretch max-[700px]:justify-center max-[700px]:gap-1">
         <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg border border-stone-200 bg-white/95 p-1 shadow-sm">
           {cities.map((city) => {
             const active = selectedCity?.name === city.name
@@ -376,7 +348,7 @@ export function MapPanel({
       {legendOpen && (
         <aside
           id="soil-legend"
-          className="absolute right-3 bottom-20 z-[600] max-h-[calc(100%-5rem)] w-64 overflow-y-auto rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm"
+          className="absolute right-3 bottom-20 z-[600] max-h-[calc(100%-5rem)] w-64 overflow-y-auto rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm max-[700px]:bottom-[90px]"
           aria-label={`Légende SoilGrids : ${soilLayer.label}`}
         >
           <header className="flex items-start justify-between gap-2">
@@ -429,10 +401,6 @@ export function MapPanel({
           </p>
         </aside>
       )}
-
-      <span className="absolute bottom-0 right-0 z-[400] max-w-[calc(100%-1rem)] rounded-tl bg-white/75 px-1.5 py-0.5 text-right text-[9px] text-stone-500">
-        © OpenStreetMap contributors · © CARTO · SoilGrids © ISRIC (CC-BY 4.0)
-      </span>
     </div>
   )
 }
